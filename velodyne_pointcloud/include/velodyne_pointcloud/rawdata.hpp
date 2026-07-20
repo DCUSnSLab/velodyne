@@ -107,6 +107,11 @@ static const uint16_t VLS128_BANK_4 = 0xbbff;
 
 static const float VLS128_CHANNEL_TDURATION = 2.665f;    // [µs] Channels corresponds to one laser firing // NOLINT
 static const float VLS128_SEQ_TDURATION = 53.3f;         // [µs] Sequence is a set of laser firings including recharging // NOLINT
+
+// VLP-32C: 16 dual-laser firing groups, 2.304 us each, 55.296 us per full
+// sequence (VLP-32C manual 9.3) - used for intra-block azimuth interpolation
+static const float VLP32C_CHANNEL_TDURATION = 2.304f;  // [µs]  // NOLINT
+static const float VLP32C_SEQ_TDURATION = 55.296f;     // [µs]  // NOLINT
 static const float VLS128_TOH_ADJUSTMENT = 8.7f;          // [µs] μs. Top Of the Hour is aligned with the fourth firing group in a firing sequence. // NOLINT
 static const float VLS128_DISTANCE_RESOLUTION = 0.004f;  // [m]
 static const float VLS128_MODEL_ID = 161;
@@ -172,6 +177,9 @@ private:
 
   // Caches the azimuth percent offset for the VLS-128 laser firings
   float vls_128_laser_azimuth_cache_[16];
+  float vlp_32c_laser_azimuth_cache_[16]{};
+  bool azimuth_cache_32c_{false};
+  uint16_t last_azimuth_diff_32c_{0};
 
   // timing offset lookup table
   std::vector<std::vector<float>> timing_offsets_;

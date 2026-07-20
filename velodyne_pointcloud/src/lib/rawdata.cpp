@@ -256,6 +256,13 @@ void RawData::setupAzimuthCache()
       vls_128_laser_azimuth_cache_[i] =
         (VLS128_CHANNEL_TDURATION / VLS128_SEQ_TDURATION) * (i + i / 8);
     }
+  } else if (config_.model == "32C") {
+    // fraction of the block's azimuth sweep at which firing group i fires
+    for (uint8_t i = 0; i < 16; i++) {
+      vlp_32c_laser_azimuth_cache_[i] =
+        (VLP32C_CHANNEL_TDURATION / VLP32C_SEQ_TDURATION) * i;
+    }
+    azimuth_cache_32c_ = true;
   } else {
     RCLCPP_WARN(
       rclcpp::get_logger("velodyne_pointcloud"),
@@ -302,6 +309,19 @@ void RawData::unpack(
       bank_origin = 32;
     }
 
+    // VLP-32C: rotation advances ~0.2 deg while one block's 16 firing groups
+    // execute (55.296 us); interpolate so each firing gets its true azimuth
+    uint16_t azimuth_diff_32c = 0;
+    if (azimuth_cache_32c_) {
+      if (i + 1 < BLOCKS_PER_PACKET) {
+        azimuth_diff_32c = static_cast<uint16_t>(
+          (36000 + raw->blocks[i + 1].rotation - raw->blocks[i].rotation) % 36000);
+        last_azimuth_diff_32c_ = azimuth_diff_32c;
+      } else {
+        azimuth_diff_32c = last_azimuth_diff_32c_;
+      }
+    }
+
     for (int j = 0, k = 0; j < SCANS_PER_BLOCK; j++, k += RAW_SCAN_SIZE) {
       float x, y, z;
       float intensity;
@@ -346,14 +366,22 @@ void RawData::unpack(
         float cos_rot_correction = corrections.cos_rot_correction;
         float sin_rot_correction = corrections.sin_rot_correction;
 
+        uint16_t rot_for_trig = block.rotation;
+        if (azimuth_cache_32c_) {
+          rot_for_trig = static_cast<uint16_t>(
+            (block.rotation + static_cast<uint16_t>(
+              azimuth_diff_32c * vlp_32c_laser_azimuth_cache_[j >> 1] + 0.5f)) %
+            36000);
+        }
+
         // cos(a-b) = cos(a)*cos(b) + sin(a)*sin(b)
         // sin(a-b) = sin(a)*cos(b) - cos(a)*sin(b)
         float cos_rot_angle =
-          cos_rot_table_[block.rotation] * cos_rot_correction +
-          sin_rot_table_[block.rotation] * sin_rot_correction;
+          cos_rot_table_[rot_for_trig] * cos_rot_correction +
+          sin_rot_table_[rot_for_trig] * sin_rot_correction;
         float sin_rot_angle =
-          sin_rot_table_[block.rotation] * cos_rot_correction -
-          cos_rot_table_[block.rotation] * sin_rot_correction;
+          sin_rot_table_[rot_for_trig] * cos_rot_correction -
+          cos_rot_table_[rot_for_trig] * sin_rot_correction;
 
         float horiz_offset = corrections.horiz_offset_correction;
         float vert_offset = corrections.vert_offset_correction;
