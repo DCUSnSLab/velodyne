@@ -2,13 +2,14 @@ name: Basic Build Workflow
 
 on:
   - pull_request
+  - workflow_dispatch
 
 jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        rosdistro: [humble, iron, jazzy, rolling]
+        rosdistro: [humble, jazzy, kilted]
       fail-fast: false
     container:
       image: ros:${{ matrix.rosdistro }}-ros-base
@@ -18,7 +19,7 @@ jobs:
         with:
           required-ros-distributions: ${{ matrix.rosdistro }}
       - name: Run Tests
-        uses: ros-tooling/action-ros-ci@v0.3
+        uses: ros-tooling/action-ros-ci@0.4.5
         with:
           package-name: |
             velodyne

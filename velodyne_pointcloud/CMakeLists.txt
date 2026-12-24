@@ -23,6 +23,7 @@ find_package(sensor_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(velodyne_msgs REQUIRED)
+find_package(yaml_cpp_vendor REQUIRED)
 find_package(yaml-cpp REQUIRED)
 
 # Older versions of yaml-cpp have a target called "yaml-cpp",
@@ -150,16 +151,18 @@ endif()
 
 ament_export_include_directories(include/${PROJECT_NAME})
 ament_export_dependencies(
+  angles
   diagnostic_updater
-  eigen
+  Eigen3
   geometry_msgs
   message_filters
-  pcl
+  PCL
   rclcpp
   sensor_msgs
   tf2
   tf2_ros
   velodyne_msgs
+  yaml-cpp
 )
 ament_export_libraries(velodyne_rawdata velodyne_cloud_types)
 ament_export_targets(${PROJECT_NAME})
