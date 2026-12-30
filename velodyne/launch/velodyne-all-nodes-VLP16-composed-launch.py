@@ -39,6 +39,12 @@ from launch import LaunchDescription
 from launch_ros.actions import ComposableNodeContainer
 from launch_ros.descriptions import ComposableNode
 
+REMAPPINGS = [
+    ('velodyne_packets', '/sensing/velodyne/output/packets'),
+    ('velodyne_points', '/sensing/velodyne/output/points'),
+    ('scan', '/sensing/velodyne/output/scan'),
+]
+
 
 def generate_launch_description():
     driver_share_dir = ament_index_python.packages.get_package_share_directory('velodyne_driver')
@@ -60,24 +66,27 @@ def generate_launch_description():
     container = ComposableNodeContainer(
             name='velodyne_container',
             namespace='',
-            package='capa_ros',
+            package='capa_components',
             executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(
                     package='velodyne_driver',
                     plugin='velodyne_driver::VelodyneDriver',
                     name='velodyne_driver_node',
-                    parameters=[driver_params]),
+                    parameters=[driver_params],
+                    remappings=REMAPPINGS),
                 ComposableNode(
                     package='velodyne_pointcloud',
                     plugin='velodyne_pointcloud::Transform',
                     name='velodyne_transform_node',
-                    parameters=[convert_params]),
+                    parameters=[convert_params],
+                    remappings=REMAPPINGS),
                 ComposableNode(
                     package='velodyne_laserscan',
                     plugin='velodyne_laserscan::VelodyneLaserScan',
                     name='velodyne_laserscan_node',
-                    parameters=[laserscan_params]),
+                    parameters=[laserscan_params],
+                    remappings=REMAPPINGS),
             ],
             output='both',
     )

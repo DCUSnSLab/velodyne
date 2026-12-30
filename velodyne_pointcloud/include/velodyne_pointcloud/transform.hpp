@@ -44,9 +44,13 @@
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <diagnostic_updater/publisher.hpp>
 #include <flux_wrapper/publisher.hpp>
+#include <flux_wrapper/subscription.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <velodyne_msgs/msg/velodyne_scan.hpp>
+#ifdef USE_FLUX_ENABLED
+#include <velodyne_msgs/flux/velodyne_scan_ros.hpp>
+#endif
 
 #include "velodyne_pointcloud/pointcloudXYZIRT.hpp"
 #include "velodyne_pointcloud/rawdata.hpp"
@@ -65,11 +69,11 @@ public:
   Transform & operator=(const Transform & c) = delete;
 
 private:
-  void processScan(const velodyne_msgs::msg::VelodyneScan::ConstSharedPtr scanMsg);
+  void processScan(const flux_wrapper::View<velodyne_msgs::msg::VelodyneScan> & scan);
 
   std::unique_ptr<velodyne_rawdata::RawData> data_;
   std::unique_ptr<flux_wrapper::Publisher<sensor_msgs::msg::PointCloud2>> output_;
-  rclcpp::Subscription<velodyne_msgs::msg::VelodyneScan>::SharedPtr velodyne_scan_;
+  std::unique_ptr<flux_wrapper::Subscription<velodyne_msgs::msg::VelodyneScan>> velodyne_scan_;
 
   std::unique_ptr<velodyne_rawdata::DataContainerBase> container_ptr_;
 

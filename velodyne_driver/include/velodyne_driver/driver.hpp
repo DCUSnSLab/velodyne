@@ -40,7 +40,12 @@
 
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <diagnostic_updater/publisher.hpp>
+#include <flux_wrapper/publisher.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <velodyne_msgs/msg/velodyne_scan.hpp>
+#ifdef USE_FLUX_ENABLED
+#include <velodyne_msgs/flux/velodyne_scan_ros.hpp>
+#endif
 
 #include "velodyne_driver/input.hpp"
 
@@ -77,7 +82,7 @@ private:
   config_;
 
   std::unique_ptr<Input> input_;
-  rclcpp::Publisher<velodyne_msgs::msg::VelodyneScan>::SharedPtr output_;
+  std::unique_ptr<flux_wrapper::Publisher<velodyne_msgs::msg::VelodyneScan>> output_;
   int last_azimuth_;
 
   /* diagnostics updater */

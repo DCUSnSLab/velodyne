@@ -122,8 +122,11 @@ Transform::Transform(const rclcpp::NodeOptions & options)
   output_ = std::make_unique<flux_wrapper::Publisher<sensor_msgs::msg::PointCloud2>>(
     *this, "velodyne_points", rclcpp::QoS(10));
 
-  velodyne_scan_ = this->create_subscription<velodyne_msgs::msg::VelodyneScan>(
-    "velodyne_packets", 10, std::bind(&Transform::processScan, this, std::placeholders::_1));
+  velodyne_scan_ = std::make_unique<flux_wrapper::Subscription<velodyne_msgs::msg::VelodyneScan>>(
+    *this, "velodyne_packets", rclcpp::QoS(10),
+    [this](const flux_wrapper::View<velodyne_msgs::msg::VelodyneScan> & scan) {
+      processScan(scan);
+    });
 
   // Diagnostics
   diagnostics_.setHardwareID("Velodyne Transform");
@@ -146,12 +149,14 @@ Transform::Transform(const rclcpp::NodeOptions & options)
  *       the configured @c frame_id can succeed.
  */
 void Transform::processScan(
-  const velodyne_msgs::msg::VelodyneScan::ConstSharedPtr scanMsg)
+  const flux_wrapper::View<velodyne_msgs::msg::VelodyneScan> & scan)
 {
   if (output_->get_subscription_count() == 0) {  // no one listening?
     return;
   }
 
+  const auto scanMsg =
+    std::make_shared<const velodyne_msgs::msg::VelodyneScan>(scan.to_msg());
   container_ptr_->setup(scanMsg);
 
   // sufficient to calculate single transform for whole scan

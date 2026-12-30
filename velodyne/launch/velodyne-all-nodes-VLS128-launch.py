@@ -38,6 +38,12 @@ import ament_index_python.packages
 import launch
 import launch_ros.actions
 
+REMAPPINGS = [
+    ('velodyne_packets', '/sensing/velodyne/output/packets'),
+    ('velodyne_points', '/sensing/velodyne/output/points'),
+    ('scan', '/sensing/velodyne/output/scan'),
+]
+
 
 def generate_launch_description():
     driver_share_dir = ament_index_python.packages.get_package_share_directory('velodyne_driver')
@@ -45,7 +51,8 @@ def generate_launch_description():
     velodyne_driver_node = launch_ros.actions.Node(package='velodyne_driver',
                                                    executable='velodyne_driver_node',
                                                    output='both',
-                                                   parameters=[driver_params_file])
+                                                   parameters=[driver_params_file],
+                                                   remappings=REMAPPINGS)
 
     convert_share_dir = ament_index_python.packages.get_package_share_directory('velodyne_pointcloud')
     convert_params_file = os.path.join(convert_share_dir, 'config', 'VLS128-velodyne_transform_node-params.yaml')
@@ -55,14 +62,16 @@ def generate_launch_description():
     velodyne_transform_node = launch_ros.actions.Node(package='velodyne_pointcloud',
                                                       executable='velodyne_transform_node',
                                                       output='both',
-                                                      parameters=[convert_params])
+                                                      parameters=[convert_params],
+                                                      remappings=REMAPPINGS)
 
     laserscan_share_dir = ament_index_python.packages.get_package_share_directory('velodyne_laserscan')
     laserscan_params_file = os.path.join(laserscan_share_dir, 'config', 'default-velodyne_laserscan_node-params.yaml')
     velodyne_laserscan_node = launch_ros.actions.Node(package='velodyne_laserscan',
                                                       executable='velodyne_laserscan_node',
                                                       output='both',
-                                                      parameters=[laserscan_params_file])
+                                                      parameters=[laserscan_params_file],
+                                                      remappings=REMAPPINGS)
 
 
     return launch.LaunchDescription([velodyne_driver_node,

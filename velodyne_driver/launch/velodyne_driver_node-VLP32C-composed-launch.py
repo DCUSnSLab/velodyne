@@ -42,6 +42,10 @@ from launch_ros.descriptions import ComposableNode
 
 import yaml
 
+REMAPPINGS = [
+    ('velodyne_packets', '/sensing/velodyne/output/packets'),
+]
+
 
 def generate_launch_description():
     config_directory = os.path.join(
@@ -53,14 +57,15 @@ def generate_launch_description():
     container = ComposableNodeContainer(
             name='velodyne_driver_container',
             namespace='',
-            package='capa_ros',
+            package='capa_components',
             executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(
                     package='velodyne_driver',
                     plugin='velodyne_driver::VelodyneDriver',
                     name='velodyne_driver_node',
-                    parameters=[params]),
+                    parameters=[params],
+                    remappings=REMAPPINGS),
             ],
             output='both',
     )

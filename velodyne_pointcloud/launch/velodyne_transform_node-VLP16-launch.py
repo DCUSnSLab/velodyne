@@ -40,6 +40,11 @@ import launch_ros.actions
 
 import yaml
 
+REMAPPINGS = [
+    ('velodyne_packets', '/sensing/velodyne/output/packets'),
+    ('velodyne_points', '/sensing/velodyne/output/points'),
+]
+
 
 def generate_launch_description():
     share_dir = ament_index_python.packages.get_package_share_directory('velodyne_pointcloud')
@@ -50,7 +55,8 @@ def generate_launch_description():
     velodyne_transform_node = launch_ros.actions.Node(package='velodyne_pointcloud',
                                                       executable='velodyne_transform_node',
                                                       output='both',
-                                                      parameters=[params])
+                                                      parameters=[params],
+                                                      remappings=REMAPPINGS)
 
     return launch.LaunchDescription([velodyne_transform_node,
 

@@ -22,6 +22,10 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   DEPENDENCIES builtin_interfaces std_msgs
   ADD_LINTER_TESTS
 )
+if("$ENV{ENABLE_FLUX}" STREQUAL "1")
+  find_package(flux_gen REQUIRED)
+  flux_generate_adapters("msg/VelodyneScan.msg")
+endif()
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

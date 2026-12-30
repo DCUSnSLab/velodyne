@@ -38,6 +38,10 @@ import ament_index_python.packages
 import launch
 import launch_ros.actions
 
+REMAPPINGS = [
+    ('velodyne_packets', '/sensing/velodyne/output/packets'),
+]
+
 
 def generate_launch_description():
     config_directory = os.path.join(
@@ -47,7 +51,8 @@ def generate_launch_description():
     velodyne_driver_node = launch_ros.actions.Node(package='velodyne_driver',
                                                    executable='velodyne_driver_node',
                                                    output='both',
-                                                   parameters=[params])
+                                                   parameters=[params],
+                                                   remappings=REMAPPINGS)
 
     return launch.LaunchDescription([velodyne_driver_node,
 

@@ -32,7 +32,7 @@
   <depend>velodyne_msgs</depend>
   <depend>yaml_cpp_vendor</depend>
 
-  <exec_depend>capa_ros</exec_depend>
+  <exec_depend>capa_components</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_index_cpp</test_depend>

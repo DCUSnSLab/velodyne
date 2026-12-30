@@ -12,6 +12,7 @@ endif()
 
 find_package(ament_cmake_ros REQUIRED)
 find_package(diagnostic_updater REQUIRED)
+find_package(flux_wrapper REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(tf2_ros REQUIRED)
@@ -38,6 +39,7 @@ target_include_directories(velodyne_driver PUBLIC
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>")
 target_link_libraries(velodyne_driver PUBLIC
   diagnostic_updater::diagnostic_updater
+  flux_wrapper::flux_wrapper
   rclcpp::rclcpp
   velodyne_input
   ${velodyne_msgs_TARGETS}
@@ -88,6 +90,7 @@ ament_export_include_directories(include/${PROJECT_NAME})
 ament_export_targets(velodyne_driver)
 ament_export_dependencies(
   diagnostic_updater
+  flux_wrapper
   rclcpp
   velodyne_msgs
 )

@@ -38,6 +38,11 @@ import ament_index_python.packages
 import launch
 import launch_ros.actions
 
+REMAPPINGS = [
+    ('velodyne_points', '/sensing/velodyne/output/points'),
+    ('scan', '/sensing/velodyne/output/scan'),
+]
+
 
 def generate_launch_description():
     share_dir = ament_index_python.packages.get_package_share_directory('velodyne_laserscan')
@@ -45,7 +50,8 @@ def generate_launch_description():
     velodyne_laserscan_node = launch_ros.actions.Node(package='velodyne_laserscan',
                                                       executable='velodyne_laserscan_node',
                                                       output='both',
-                                                      parameters=[params_file])
+                                                      parameters=[params_file],
+                                                      remappings=REMAPPINGS)
 
     return launch.LaunchDescription([velodyne_laserscan_node,
 

@@ -37,6 +37,7 @@
 
 #include "velodyne_driver/driver.hpp"
 
+#include <pthread.h>
 #include <tf2_ros/transform_listener.hpp>
 
 #include <chrono>
@@ -180,12 +181,14 @@ VelodyneDriver::VelodyneDriver(const rclcpp::NodeOptions & options)
   }
 
   // raw packet output topic
-  output_ =
-    this->create_publisher<velodyne_msgs::msg::VelodyneScan>("velodyne_packets", 10);
+  output_ = std::make_unique<flux_wrapper::Publisher<velodyne_msgs::msg::VelodyneScan>>(
+    *this, "velodyne_packets", rclcpp::QoS(10));
 
   last_azimuth_ = -1;
 
   poll_thread_ = std::thread(&VelodyneDriver::pollThread, this);
+  // capa finds the thread by this name, of at most 15 characters.
+  pthread_setname_np(poll_thread_.native_handle(), "velodyne_poll");
 }
 
 VelodyneDriver::~VelodyneDriver()
@@ -275,7 +278,7 @@ bool VelodyneDriver::poll()
     config_.timestamp_first_packet ? scan->packets.front().stamp : scan->packets.back().stamp;
   scan->header.stamp = stamp;
   scan->header.frame_id = config_.frame_id;
-  output_->publish(std::move(scan));
+  (void)output_->publish(std::move(scan));
 
   // notify diagnostics that a message has been published, updating
   // its status

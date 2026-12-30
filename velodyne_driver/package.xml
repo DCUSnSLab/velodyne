@@ -23,13 +23,14 @@
   <buildtool_depend>ament_cmake_ros</buildtool_depend>
 
   <depend>diagnostic_updater</depend>
+  <depend>flux_wrapper</depend>
   <depend>libpcap</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>tf2_ros</depend>
   <depend>velodyne_msgs</depend>
 
-  <exec_depend>capa_ros</exec_depend>
+  <exec_depend>capa_components</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>

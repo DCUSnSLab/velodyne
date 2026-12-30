@@ -42,6 +42,11 @@ from launch_ros.descriptions import ComposableNode
 
 import yaml
 
+REMAPPINGS = [
+    ('velodyne_points', '/sensing/velodyne/output/points'),
+    ('scan', '/sensing/velodyne/output/scan'),
+]
+
 
 def generate_launch_description():
     share_dir = ament_index_python.packages.get_package_share_directory('velodyne_laserscan')
@@ -51,14 +56,15 @@ def generate_launch_description():
     container = ComposableNodeContainer(
             name='velodyne_laserscan_container',
             namespace='',
-            package='capa_ros',
+            package='capa_components',
             executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(
                     package='velodyne_laserscan',
                     plugin='velodyne_laserscan::VelodyneLaserScan',
                     name='velodyne_laserscan_node',
-                    parameters=[params]),
+                    parameters=[params],
+                    remappings=REMAPPINGS),
             ],
             output='both',
     )
