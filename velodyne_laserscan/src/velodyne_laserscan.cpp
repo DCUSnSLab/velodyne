@@ -33,7 +33,8 @@
 #include "velodyne_laserscan/velodyne_laserscan.hpp"
 
 #include <cmath>
-#include <functional>
+#include <cstdint>
+#include <cstring>
 #include <memory>
 #include <utility>
 
@@ -45,10 +46,21 @@
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/point_field.hpp>
-#include <sensor_msgs/point_cloud2_iterator.hpp>
 
 namespace velodyne_laserscan
 {
+namespace
+{
+
+template<typename T>
+T read(const uint8_t * at)
+{
+  T value;
+  std::memcpy(&value, at, sizeof(T));
+  return value;
+}
+
+}  // namespace
 
 VelodyneLaserScan::VelodyneLaserScan(const rclcpp::NodeOptions & options)
 : rclcpp::Node("velodyne_laserscan_node", options)
@@ -73,46 +85,66 @@ VelodyneLaserScan::VelodyneLaserScan(const rclcpp::NodeOptions & options)
   resolution_desc.floating_point_range.push_back(resolution_range);
   resolution_ = declare_parameter("resolution", 0.007, resolution_desc);
 
-  sub_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-    "velodyne_points", rclcpp::QoS(10),
-    std::bind(&VelodyneLaserScan::recvCallback, this, std::placeholders::_1));
   pub_ = this->create_publisher<sensor_msgs::msg::LaserScan>("scan", 10);
+  sub_ = std::make_unique<flux_wrapper::Subscription<sensor_msgs::msg::PointCloud2>>(
+    *this, "velodyne_points", rclcpp::QoS(10),
+    [this](const flux_wrapper::View<sensor_msgs::msg::PointCloud2> & cloud) {
+      recvCallback(cloud);
+    });
 }
 
-void VelodyneLaserScan::recvCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+void VelodyneLaserScan::recvCallback(
+  const flux_wrapper::View<sensor_msgs::msg::PointCloud2> & cloud)
 {
+  int offset_x = -1;
+  int offset_y = -1;
+  int offset_i = -1;
+  int offset_r = -1;
+
+  for (size_t i = 0; i < cloud.fields_size(); i++) {
+    const auto field = cloud.field(i);
+    if (field.datatype == sensor_msgs::msg::PointField::FLOAT32) {
+      if (field.name == "x") {
+        offset_x = field.offset;
+      } else if (field.name == "y") {
+        offset_y = field.offset;
+      } else if (field.name == "intensity") {
+        offset_i = field.offset;
+      }
+    } else if (field.datatype == sensor_msgs::msg::PointField::UINT16) {
+      if (field.name == "ring") {
+        offset_r = field.offset;
+      }
+    }
+  }
+
+  if ((offset_x < 0) || (offset_y < 0) || (offset_r < 0)) {
+    RCLCPP_ERROR(
+      this->get_logger(),
+      "PointCloud2 missing one or more required fields! (x,y,ring)");
+    return;
+  }
+
+  // The points are read in place: over flux they are the publisher's slot.
+  const auto data = cloud.data();
+  const size_t step = cloud.point_step();
+  const uint8_t * const end = data.data() + (step > 0 ? data.size() / step * step : 0);
+
   // Latch ring count
   if (!ring_count_) {
-    // Check for PointCloud2 field 'ring'
-    bool found = false;
-    for (size_t i = 0; i < msg->fields.size(); i++) {
-      if (msg->fields[i].datatype == sensor_msgs::msg::PointField::UINT16) {
-        if (msg->fields[i].name == "ring") {
-          found = true;
-          break;
-        }
+    for (const uint8_t * point = data.data(); point != end; point += step) {
+      const uint16_t r = read<uint16_t>(point + offset_r);
+
+      if (r + 1 > ring_count_) {
+        ring_count_ = r + 1;
       }
     }
 
-    if (!found) {
-      RCLCPP_ERROR(this->get_logger(), "Field 'ring' of type 'UINT16' not present in PointCloud2");
+    if (!ring_count_) {
+      RCLCPP_ERROR(this->get_logger(), "PointCloud2 has no points");
       return;
     }
-
-    for (sensor_msgs::PointCloud2ConstIterator<uint16_t> it(*msg, "ring"); it != it.end(); ++it) {
-      const uint16_t ring = *it;
-
-      if (ring + 1 > ring_count_) {
-        ring_count_ = ring + 1;
-      }
-    }
-
-    if (ring_count_) {
-      RCLCPP_INFO(this->get_logger(), "Latched ring count of %u", ring_count_);
-    } else {
-      RCLCPP_ERROR(this->get_logger(), "Field 'ring' of type 'UINT16' not present in PointCloud2");
-      return;
-    }
+    RCLCPP_INFO(this->get_logger(), "Latched ring count of %u", ring_count_);
   }
 
   // Select ring to use
@@ -131,132 +163,40 @@ void VelodyneLaserScan::recvCallback(const sensor_msgs::msg::PointCloud2::Shared
     ring = ring_;
   }
 
-  // Load structure of PointCloud2
-  int offset_x = -1;
-  int offset_y = -1;
-  int offset_z = -1;
-  int offset_i = -1;
-  int offset_r = -1;
-
-  for (size_t i = 0; i < msg->fields.size(); i++) {
-    if (msg->fields[i].datatype == sensor_msgs::msg::PointField::FLOAT32) {
-      if (msg->fields[i].name == "x") {
-        offset_x = msg->fields[i].offset;
-      } else if (msg->fields[i].name == "y") {
-        offset_y = msg->fields[i].offset;
-      } else if (msg->fields[i].name == "z") {
-        offset_z = msg->fields[i].offset;
-      } else if (msg->fields[i].name == "intensity") {
-        offset_i = msg->fields[i].offset;
-      }
-    } else if (msg->fields[i].datatype == sensor_msgs::msg::PointField::UINT16) {
-      if (msg->fields[i].name == "ring") {
-        offset_r = msg->fields[i].offset;
-      }
-    }
-  }
-
-  (void)offset_z;
-
   // Construct LaserScan message
-  if ((offset_x >= 0) && (offset_y >= 0) && (offset_r >= 0)) {
-    const float kResolution = std::abs(resolution_);
-    const size_t kSize = std::round(2.0 * M_PI / kResolution);
-    auto scan = std::make_unique<sensor_msgs::msg::LaserScan>();
-    scan->header = msg->header;
-    scan->angle_increment = kResolution;
-    scan->angle_min = -M_PI;
-    scan->angle_max = M_PI;
-    scan->range_min = 0.0;
-    scan->range_max = 200.0;
-    scan->time_increment = 0.0;
-    scan->ranges.resize(kSize, INFINITY);
+  const float kResolution = std::abs(resolution_);
+  const size_t kSize = std::round(2.0 * M_PI / kResolution);
+  auto scan = std::make_unique<sensor_msgs::msg::LaserScan>();
+  scan->header.stamp = cloud.stamp();
+  scan->header.frame_id = cloud.frame_id();
+  scan->angle_increment = kResolution;
+  scan->angle_min = -M_PI;
+  scan->angle_max = M_PI;
+  scan->range_min = 0.0;
+  scan->range_max = 200.0;
+  scan->time_increment = 0.0;
+  scan->ranges.resize(kSize, INFINITY);
+  if (offset_i >= 0) {
+    scan->intensities.resize(kSize);
+  }
 
-    if ((offset_x == 0) &&
-      (offset_y == 4) &&
-      (offset_i % 4 == 0) &&
-      (offset_r % 4 == 0))
-    {
-      scan->intensities.resize(kSize);
+  for (const uint8_t * point = data.data(); point != end; point += step) {
+    if (read<uint16_t>(point + offset_r) != ring) {
+      continue;
+    }
+    const float x = read<float>(point + offset_x);
+    const float y = read<float>(point + offset_y);
+    const int bin = (::atan2f(y, x) + static_cast<float>(M_PI)) / kResolution;
 
-      const size_t X = 0;
-      const size_t Y = 1;
-      const size_t I = offset_i / 4;
-      const size_t R = offset_r / 4;
-      for (sensor_msgs::PointCloud2ConstIterator<float> it(*msg, "x"); it != it.end(); ++it) {
-        // Field "ring" is of UINT16 type, 2 bytes long. But this loop's iterator assumes FLOAT32
-        // type fields, 4 bytes long. Thus, de-referencing it (even) at the right offset will
-        // only yield "ring" field bytes, plus 2 bytes right after it, interpreted as a float
-        // value. We can, however, re-interpret that float value binary representation as that
-        // of an unsigned integer, 16 bit long.
-        const uint16_t r = *(reinterpret_cast<const uint16_t *>(&it[R]));
-
-        if (r == ring) {
-          const float x = it[X];  // x
-          const float y = it[Y];  // y
-          const float i = it[I];  // intensity
-          const int bin = (::atan2f(y, x) + static_cast<float>(M_PI)) / kResolution;
-
-          if ((bin >= 0) && (bin < static_cast<int>(kSize))) {
-            scan->ranges[bin] = ::sqrtf(x * x + y * y);
-            scan->intensities[bin] = i;
-          }
-        }
-      }
-    } else {
-      RCLCPP_WARN_ONCE(
-        get_logger(),
-        "PointCloud2 fields in unexpected order. Using slower generic method.");
-
+    if ((bin >= 0) && (bin < static_cast<int>(kSize))) {
+      scan->ranges[bin] = ::sqrtf(x * x + y * y);
       if (offset_i >= 0) {
-        scan->intensities.resize(kSize);
-        sensor_msgs::PointCloud2ConstIterator<uint16_t> iter_r(*msg, "ring");
-        sensor_msgs::PointCloud2ConstIterator<float> iter_x(*msg, "x");
-        sensor_msgs::PointCloud2ConstIterator<float> iter_y(*msg, "y");
-        sensor_msgs::PointCloud2ConstIterator<float> iter_i(*msg, "intensity");
-
-        for (; iter_r != iter_r.end(); ++iter_x, ++iter_y, ++iter_r, ++iter_i) {
-          const uint16_t r = *iter_r;  // ring
-
-          if (r == ring) {
-            const float x = *iter_x;  // x
-            const float y = *iter_y;  // y
-            const float i = *iter_i;  // intensity
-            const int bin = (::atan2f(y, x) + static_cast<float>(M_PI)) / kResolution;
-
-            if ((bin >= 0) && (bin < static_cast<int>(kSize))) {
-              scan->ranges[bin] = ::sqrtf(x * x + y * y);
-              scan->intensities[bin] = i;
-            }
-          }
-        }
-      } else {
-        sensor_msgs::PointCloud2ConstIterator<uint16_t> iter_r(*msg, "ring");
-        sensor_msgs::PointCloud2ConstIterator<float> iter_x(*msg, "x");
-        sensor_msgs::PointCloud2ConstIterator<float> iter_y(*msg, "y");
-
-        for (; iter_r != iter_r.end(); ++iter_x, ++iter_y, ++iter_r) {
-          const uint16_t r = *iter_r;  // ring
-
-          if (r == ring) {
-            const float x = *iter_x;  // x
-            const float y = *iter_y;  // y
-            const int bin = (::atan2f(y, x) + static_cast<float>(M_PI)) / kResolution;
-
-            if ((bin >= 0) && (bin < static_cast<int>(kSize))) {
-              scan->ranges[bin] = ::sqrtf(x * x + y * y);
-            }
-          }
-        }
+        scan->intensities[bin] = read<float>(point + offset_i);
       }
     }
-
-    pub_->publish(std::move(scan));
-  } else {
-    RCLCPP_ERROR(
-      this->get_logger(),
-      "PointCloud2 missing one or more required fields! (x,y,ring)");
   }
+
+  pub_->publish(std::move(scan));
 }
 
 }  // namespace velodyne_laserscan

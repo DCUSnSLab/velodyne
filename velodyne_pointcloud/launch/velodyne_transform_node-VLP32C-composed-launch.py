@@ -52,8 +52,8 @@ def generate_launch_description():
     container = ComposableNodeContainer(
             name='velodyne_pointcloud_transform_container',
             namespace='',
-            package='rclcpp_components',
-            executable='component_container',
+            package='capa_ros',
+            executable='capa_component_container',
             composable_node_descriptions=[
                 ComposableNode(
                     package='velodyne_pointcloud',

@@ -33,6 +33,9 @@
 #ifndef VELODYNE_LASERSCAN__VELODYNE_LASERSCAN_HPP_
 #define VELODYNE_LASERSCAN__VELODYNE_LASERSCAN_HPP_
 
+#include <memory>
+
+#include <flux_wrapper/subscription.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/laser_scan.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -52,9 +55,9 @@ public:
   VelodyneLaserScan & operator=(const VelodyneLaserScan & c) = delete;
 
 private:
-  void recvCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg);
+  void recvCallback(const flux_wrapper::View<sensor_msgs::msg::PointCloud2> & cloud);
 
-  rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sub_;
+  std::unique_ptr<flux_wrapper::Subscription<sensor_msgs::msg::PointCloud2>> sub_;
   rclcpp::Publisher<sensor_msgs::msg::LaserScan>::SharedPtr pub_;
 
   uint16_t ring_count_{0};

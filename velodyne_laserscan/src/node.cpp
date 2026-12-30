@@ -32,6 +32,7 @@
 
 #include <memory>
 
+#include <flux_wrapper/executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include "velodyne_laserscan/velodyne_laserscan.hpp"
@@ -41,9 +42,10 @@ int main(int argc, char ** argv)
   rclcpp::init(argc, argv);
 
   // handle callbacks until shut down
-  rclcpp::spin(
-    std::make_shared<velodyne_laserscan::VelodyneLaserScan>(
-      rclcpp::NodeOptions()));
+  auto node = std::make_shared<velodyne_laserscan::VelodyneLaserScan>(rclcpp::NodeOptions());
+  flux_wrapper::Executor executor;
+  executor.add_node(node);
+  executor.spin();
 
   rclcpp::shutdown();
 

@@ -15,9 +15,12 @@
 
   <buildtool_depend>ament_cmake_ros</buildtool_depend>
 
+  <depend>flux_wrapper</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
+
+  <exec_depend>capa_ros</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
